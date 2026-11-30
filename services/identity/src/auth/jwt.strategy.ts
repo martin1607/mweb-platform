@@ -10,7 +10,13 @@ export class JwtStrategy extends PassportStrategy(Strategy) {
       secretOrKey: process.env.JWT_SECRET as string,
     });
   }
-  validate(payload: { sub: string; email: string; role: string }) {
-    return { userId: payload.sub, email: payload.email, role: payload.role };
+
+  validate(payload: { sub: string; email: string; name?: string; role: string }) {
+    return {
+      userId: payload.sub,
+      email: payload.email,
+      name: payload.name ?? payload.email,
+      role: payload.role,
+    };
   }
 }

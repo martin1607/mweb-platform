@@ -66,7 +66,7 @@ export class AuthService {
 
   private async issueTokens(user: User) {
     const accessToken = this.jwt.sign(
-      { sub: user.id, email: user.email, role: user.role },
+      { sub: user.id, email: user.email, name: user.name, role: user.role },
       { expiresIn: '15m' },
     );
     const jti = randomUUID();
