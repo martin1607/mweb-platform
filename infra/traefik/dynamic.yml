@@ -1,0 +1,59 @@
+http:
+  middlewares:
+    auth-ratelimit:
+      rateLimit:
+        average: 30
+        burst: 60
+
+  routers:
+    identity:
+      rule: "PathPrefix(`/api/identity`)"
+      entryPoints: [web]
+      service: identity
+      middlewares: [auth-ratelimit]
+    catalog:
+      rule: "PathPrefix(`/api/catalog`)"
+      entryPoints: [web]
+      service: catalog
+    enrollments:
+      rule: "PathPrefix(`/api/enrollments`)"
+      entryPoints: [web]
+      service: enrollments
+    assessments:
+      rule: "PathPrefix(`/api/assessments`)"
+      entryPoints: [web]
+      service: assessments
+    payments:
+      rule: "PathPrefix(`/api/payments`)"
+      entryPoints: [web]
+      service: payments
+    certificates:
+      rule: "PathPrefix(`/api/certificates`)"
+      entryPoints: [web]
+      service: certificates
+
+  services:
+    identity:
+      loadBalancer:
+        servers:
+          - url: "http://host.docker.internal:3001"
+    catalog:
+      loadBalancer:
+        servers:
+          - url: "http://host.docker.internal:3002"
+    enrollments:
+      loadBalancer:
+        servers:
+          - url: "http://host.docker.internal:3003"
+    assessments:
+      loadBalancer:
+        servers:
+          - url: "http://host.docker.internal:3004"
+    payments:
+      loadBalancer:
+        servers:
+          - url: "http://host.docker.internal:3005"
+    certificates:
+      loadBalancer:
+        servers:
+          - url: "http://host.docker.internal:3006"

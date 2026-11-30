@@ -1,0 +1,24 @@
+api:
+  dashboard: true
+  insecure: true
+
+log:
+  level: INFO
+
+accessLog: {}
+
+entryPoints:
+  web:
+    address: ":8000"
+    transport:
+      respondingTimeouts:
+        readTimeout: 0s    # sin límite: subida de videos grandes
+        writeTimeout: 0s   # sin límite: streaming de video
+        idleTimeout: 180s
+  traefik:
+    address: ":8080"       # panel (en tu PC se ve por el 8088)
+
+providers:
+  file:
+    filename: /etc/traefik/dynamic.yml
+    watch: true
