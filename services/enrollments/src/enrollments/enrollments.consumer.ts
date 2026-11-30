@@ -13,5 +13,8 @@ export class EnrollmentsConsumer implements OnModuleInit {
     await this.bus.subscribe('enrollments.inscripcion_creada', 'inscripcion.creada', (payload) =>
       this.service.onEnrollmentCreated(payload),
     );
+    await this.bus.subscribe('enrollments.pago_confirmado', 'pago.confirmado', (payload) =>
+      this.service.onPaymentConfirmed(payload),
+    );
   }
 }

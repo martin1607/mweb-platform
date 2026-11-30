@@ -2,6 +2,8 @@ import {
   BadRequestException,
   ConflictException,
   ForbiddenException,
+  HttpException,
+  HttpStatus,
   Injectable,
   Logger,
   NotFoundException,
@@ -15,6 +17,20 @@ import { Enrollment, Progress } from './entities';
 import { ProgresoPolicy } from './progreso.policy';
 
 type ProgressData = Pick<Progress, 'completedLessonIds' | 'percent' | 'completedAt'>;
+
+interface NewEnrollment {
+  userId: string;
+  userName: string;
+  userEmail: string;
+  courseId: string;
+  courseTitle: string;
+  instructorId: string;
+  lessonIds: string[];
+}
+
+export interface PaymentConfirmedEvent extends NewEnrollment {
+  paymentId: string;
+}
 
 @Injectable()
 export class EnrollmentsService {
@@ -71,27 +87,9 @@ export class EnrollmentsService {
     }
   }
 
-  // ───────── inscripción ─────────
-  async enroll(user: AuthUser, courseId: string) {
-    const course = await this.catalog.getCourse(courseId);
-
-    if (course.instructorId === user.userId) {
-      throw new BadRequestException('No puedes inscribirte en tu propio curso');
-    }
-    const exists = await this.enrollments.findOne({ where: { userId: user.userId, courseId } });
-    if (exists) throw new ConflictException('Ya estás inscrito en este curso');
-
-    const enrollment = await this.enrollments.save(
-      this.enrollments.create({
-        userId: user.userId,
-        userName: user.name,
-        userEmail: user.email,
-        courseId: course.id,
-        courseTitle: course.title,
-        instructorId: course.instructorId,
-        lessonIds: course.lessonIds,
-      }),
-    );
+  /** Guarda la inscripción y publica inscripcion.creada. */
+  private async createEnrollment(data: NewEnrollment) {
+    const enrollment = await this.enrollments.save(this.enrollments.create({ ...data }));
 
     await this.emit('inscripcion.creada', {
       enrollmentId: enrollment.id,
@@ -101,6 +99,35 @@ export class EnrollmentsService {
       totalLessons: enrollment.lessonIds.length,
       occurredAt: new Date().toISOString(),
     });
+    return enrollment;
+  }
+
+  // ───────── inscripción ─────────
+  /** Inscripción directa: solo para cursos gratuitos. Los de pago entran por el evento pago.confirmado. */
+  async enroll(user: AuthUser, courseId: string) {
+    const course = await this.catalog.getCourse(courseId);
+
+    if (course.instructorId === user.userId) {
+      throw new BadRequestException('No puedes inscribirte en tu propio curso');
+    }
+    if (course.price > 0) {
+      throw new HttpException(
+        'Este curso es de pago: realiza la compra para inscribirte',
+        HttpStatus.PAYMENT_REQUIRED,
+      );
+    }
+    const exists = await this.enrollments.findOne({ where: { userId: user.userId, courseId } });
+    if (exists) throw new ConflictException('Ya estás inscrito en este curso');
+
+    const enrollment = await this.createEnrollment({
+      userId: user.userId,
+      userName: user.name,
+      userEmail: user.email,
+      courseId: course.id,
+      courseTitle: course.title,
+      instructorId: course.instructorId,
+      lessonIds: course.lessonIds,
+    });
 
     return {
       enrollmentId: enrollment.id,
@@ -108,6 +135,36 @@ export class EnrollmentsService {
       courseTitle: enrollment.courseTitle,
       totalLessons: enrollment.lessonIds.length,
     };
+  }
+
+  /** Manejador de pago.confirmado → inscribe al alumno. Idempotente. */
+  async onPaymentConfirmed(payload: PaymentConfirmedEvent) {
+    const exists = await this.enrollments.findOne({
+      where: { userId: payload.userId, courseId: payload.courseId },
+    });
+    if (exists) {
+      this.log.log(`El usuario ${payload.userId} ya estaba inscrito en ${payload.courseId}; evento ignorado`);
+      return;
+    }
+
+    try {
+      await this.createEnrollment({
+        userId: payload.userId,
+        userName: payload.userName,
+        userEmail: payload.userEmail,
+        courseId: payload.courseId,
+        courseTitle: payload.courseTitle,
+        instructorId: payload.instructorId,
+        lessonIds: payload.lessonIds,
+      });
+      this.log.log(`Inscripción creada por el pago ${payload.paymentId}`);
+    } catch (e) {
+      // Si dos eventos llegan a la vez, el índice único rechaza el segundo: no es un error real
+      const nowExists = await this.enrollments.findOne({
+        where: { userId: payload.userId, courseId: payload.courseId },
+      });
+      if (!nowExists) throw e;
+    }
   }
 
   /** Manejador del evento inscripcion.creada → crea el registro de progreso. */

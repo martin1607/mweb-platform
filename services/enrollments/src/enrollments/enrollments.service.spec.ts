@@ -1,4 +1,4 @@
-import { BadRequestException, ConflictException } from '@nestjs/common';
+import { BadRequestException, ConflictException, HttpException } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
 import { getRepositoryToken } from '@nestjs/typeorm';
 import { EventBus } from '../events/event-bus.service';
@@ -15,7 +15,19 @@ describe('EnrollmentsService', () => {
   const bus = { publish: jest.fn() };
 
   const alumno = { userId: 'u1', email: 'luis@test.com', name: 'Luis', role: 'alumno' };
-  const course = { id: 'c1', title: 'NestJS', price: 10, instructorId: 'i1', lessonIds: ['l1', 'l2'] };
+  const course = { id: 'c1', title: 'NestJS', price: 0, instructorId: 'i1', lessonIds: ['l1', 'l2'] };
+  const paidCourse = { ...course, price: 49.99 };
+
+  const paymentEvent = {
+    paymentId: 'p1',
+    userId: 'u1',
+    userName: 'Luis',
+    userEmail: 'luis@test.com',
+    courseId: 'c1',
+    courseTitle: 'NestJS',
+    instructorId: 'i1',
+    lessonIds: ['l1', 'l2'],
+  };
 
   const enrollmentRow = () => ({
     id: 'e1',
@@ -43,7 +55,7 @@ describe('EnrollmentsService', () => {
     service = mod.get(EnrollmentsService);
   });
 
-  it('al inscribirse publica el evento inscripcion.creada', async () => {
+  it('al inscribirse en un curso gratuito publica el evento inscripcion.creada', async () => {
     catalog.getCourse.mockResolvedValue(course);
     enrollments.findOne.mockResolvedValue(null);
     enrollments.save.mockImplementation(async (x) => ({ id: 'e1', ...x }));
@@ -57,6 +69,14 @@ describe('EnrollmentsService', () => {
     );
   });
 
+  it('un curso de pago no se puede inscribir directamente (402)', async () => {
+    catalog.getCourse.mockResolvedValue(paidCourse);
+    const err = await service.enroll(alumno, 'c1').catch((e) => e);
+    expect(err).toBeInstanceOf(HttpException);
+    expect(err.getStatus()).toBe(402);
+    expect(enrollments.save).not.toHaveBeenCalled();
+  });
+
   it('rechaza una inscripción duplicada', async () => {
     catalog.getCourse.mockResolvedValue(course);
     enrollments.findOne.mockResolvedValue({ id: 'e1' });
@@ -68,6 +88,28 @@ describe('EnrollmentsService', () => {
     catalog.getCourse.mockResolvedValue(course);
     const instructor = { ...alumno, userId: 'i1', role: 'instructor' };
     await expect(service.enroll(instructor, 'c1')).rejects.toBeInstanceOf(BadRequestException);
+  });
+
+  it('pago.confirmado crea la inscripción y publica inscripcion.creada', async () => {
+    enrollments.findOne.mockResolvedValue(null);
+    enrollments.save.mockImplementation(async (x) => ({ id: 'e1', ...x }));
+
+    await service.onPaymentConfirmed(paymentEvent);
+
+    expect(enrollments.save).toHaveBeenCalledTimes(1);
+    expect(bus.publish).toHaveBeenCalledWith(
+      'inscripcion.creada',
+      expect.objectContaining({ enrollmentId: 'e1', userId: 'u1', courseId: 'c1', totalLessons: 2 }),
+    );
+  });
+
+  it('pago.confirmado repetido no duplica la inscripción', async () => {
+    enrollments.findOne.mockResolvedValue({ id: 'e1' });
+
+    await service.onPaymentConfirmed(paymentEvent);
+
+    expect(enrollments.save).not.toHaveBeenCalled();
+    expect(bus.publish).not.toHaveBeenCalled();
   });
 
   it('rechaza completar una lección que no es del curso', async () => {
