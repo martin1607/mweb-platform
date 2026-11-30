@@ -1,0 +1,115 @@
+@import "tailwindcss";
+
+@custom-variant dark (&:where([data-theme="dark"], [data-theme="dark"] *));
+
+:root {
+  --paper: #f4f1ea;
+  --card: #fbfaf6;
+  --soft: #ebe6d9;
+  --ink: #16150f;
+  --muted: #6b675c;
+  --line: #e0dbcd;
+  --accent: #e8431a;
+  --accent-ink: #ffffff;
+  --cl: 88%;
+  --d: -8%;
+  --d2: -26%;
+}
+
+[data-theme="dark"] {
+  color-scheme: dark;
+  --paper: #0f0f0d;
+  --card: #171714;
+  --soft: #201f1b;
+  --ink: #f1eee6;
+  --muted: #9a9688;
+  --line: #2a2924;
+  --accent: #ff6a3d;
+  --accent-ink: #15130f;
+  --cl: 19%;
+  --d: 9%;
+  --d2: 22%;
+}
+
+@theme inline {
+  --font-display: "Instrument Serif", ui-serif, Georgia, serif;
+  --font-sans: "Geist", ui-sans-serif, system-ui, sans-serif;
+  --font-mono: "Geist Mono", ui-monospace, monospace;
+  --color-paper: var(--paper);
+  --color-card: var(--card);
+  --color-soft: var(--soft);
+  --color-ink: var(--ink);
+  --color-muted: var(--muted);
+  --color-line: var(--line);
+  --color-accent: var(--accent);
+  --color-accent-ink: var(--accent-ink);
+}
+
+html {
+  scroll-behavior: smooth;
+}
+
+body {
+  background: var(--paper);
+  color: var(--ink);
+  font-family: var(--font-sans);
+  -webkit-font-smoothing: antialiased;
+  transition: background 0.3s ease, color 0.3s ease;
+}
+
+/* Grano de papel muy sutil */
+body::before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  pointer-events: none;
+  opacity: 0.045;
+  background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='160' height='160'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/></filter><rect width='100%25' height='100%25' filter='url(%23n)' opacity='.6'/></svg>");
+}
+
+::selection {
+  background: var(--accent);
+  color: var(--accent-ink);
+}
+
+/* Portadas de curso generadas */
+.cover {
+  background: hsl(var(--h) 42% var(--cl));
+}
+.cover .shape {
+  background: hsl(var(--h) 45% calc(var(--cl) + var(--d)));
+}
+.cover .shape2 {
+  border: 1.5px solid hsl(var(--h) 40% calc(var(--cl) + var(--d2)));
+}
+.cover .cover-ink {
+  color: hsl(var(--h) 45% calc(var(--cl) + var(--d) * 1.6));
+}
+
+@keyframes rise {
+  from {
+    opacity: 0;
+    transform: translateY(18px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+.rise {
+  animation: rise 0.8s cubic-bezier(0.2, 0.7, 0.2, 1) both;
+}
+
+@keyframes float {
+  0%, 100% { transform: translateY(0) rotate(var(--r, 0deg)); }
+  50% { transform: translateY(-8px) rotate(var(--r, 0deg)); }
+}
+.float {
+  animation: float 7s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .rise, .float { animation: none; }
+  html { scroll-behavior: auto; }
+}
