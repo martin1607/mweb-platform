@@ -7,16 +7,22 @@ log:
 
 accessLog: {}
 
+metrics:
+  prometheus:
+    addEntryPointsLabels: true
+    addRoutersLabels: true
+    addServicesLabels: true
+
 entryPoints:
   web:
     address: ":8000"
     transport:
       respondingTimeouts:
-        readTimeout: 0s    # sin límite: subida de videos grandes
-        writeTimeout: 0s   # sin límite: streaming de video
+        readTimeout: 0s
+        writeTimeout: 0s
         idleTimeout: 180s
   traefik:
-    address: ":8080"       # panel (en tu PC se ve por el 8088)
+    address: ":8080"
 
 providers:
   file:

@@ -25,21 +25,75 @@ services:
     ports:
       - "5672:5672"
       - "15672:15672"
+      - "15692:15692"
+    volumes:
+      - ./infra/rabbitmq/enabled_plugins:/etc/rabbitmq/enabled_plugins:ro
     restart: unless-stopped
 
   traefik:
     image: traefik:v3.1
     container_name: mweb-traefik
     ports:
-      - "8000:8000"   # API Gateway
-      - "8088:8080"   # panel de Traefik
+      - "8000:8000"
+      - "8088:8080"
     volumes:
       - ./infra/traefik:/etc/traefik:ro
     extra_hosts:
       - "host.docker.internal:host-gateway"
     restart: unless-stopped
 
-  # MinIO (almacenamiento S3) queda pendiente; hoy los archivos van a disco
+  prometheus:
+    image: prom/prometheus:v2.54.1
+    container_name: mweb-prometheus
+    ports:
+      - "9090:9090"
+    volumes:
+      - ./infra/prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - promdata:/prometheus
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    restart: unless-stopped
+
+  loki:
+    image: grafana/loki:3.1.1
+    container_name: mweb-loki
+    command: -config.file=/etc/loki/loki.yml
+    volumes:
+      - ./infra/loki/loki.yml:/etc/loki/loki.yml:ro
+      - lokidata:/loki
+    restart: unless-stopped
+
+  promtail:
+    image: grafana/promtail:3.1.1
+    container_name: mweb-promtail
+    command: -config.file=/etc/promtail/promtail.yml
+    volumes:
+      - ./infra/promtail/promtail.yml:/etc/promtail/promtail.yml:ro
+      - ./logs:/var/log/mweb:ro
+    depends_on:
+      - loki
+    restart: unless-stopped
+
+  grafana:
+    image: grafana/grafana:11.2.0
+    container_name: mweb-grafana
+    environment:
+      GF_SECURITY_ADMIN_USER: admin
+      GF_SECURITY_ADMIN_PASSWORD: admin
+      GF_USERS_DEFAULT_THEME: light
+    ports:
+      - "3000:3000"
+    volumes:
+      - grafanadata:/var/lib/grafana
+      - ./infra/grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./infra/grafana/dashboards:/var/lib/grafana/dashboards:ro
+    depends_on:
+      - prometheus
+      - loki
+    restart: unless-stopped
 
 volumes:
   pgdata:
+  promdata:
+  lokidata:
+  grafanadata:

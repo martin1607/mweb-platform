@@ -1,0 +1,42 @@
+server:
+  http_listen_port: 9080
+
+positions:
+  filename: /tmp/positions.yaml
+
+clients:
+  - url: http://loki:3100/loki/api/v1/push
+
+scrape_configs:
+  - job_name: nest
+    static_configs:
+      - targets: [localhost]
+        labels:
+          job: nest
+          service: identity
+          __path__: /var/log/mweb/identity.log
+      - targets: [localhost]
+        labels:
+          job: nest
+          service: catalog
+          __path__: /var/log/mweb/catalog.log
+      - targets: [localhost]
+        labels:
+          job: nest
+          service: enrollments
+          __path__: /var/log/mweb/enrollments.log
+      - targets: [localhost]
+        labels:
+          job: nest
+          service: assessments
+          __path__: /var/log/mweb/assessments.log
+      - targets: [localhost]
+        labels:
+          job: nest
+          service: payments
+          __path__: /var/log/mweb/payments.log
+      - targets: [localhost]
+        labels:
+          job: nest
+          service: certificates
+          __path__: /var/log/mweb/certificates.log
